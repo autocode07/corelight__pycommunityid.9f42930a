@@ -437,12 +437,25 @@ class CommunityID(CommunityIDBase):
         return hashstate
 
     def render(self, hashstate):
+        """
+        The rendering part of the computation. Receives a hashlib
+        algorithm instance and returns a string containing the
+        community ID value according to this instance's configuration,
+        or None on error.
+        """
         if hashstate is None:
             return None
-
-        # Unless the user disabled the feature, base64-encode the
-        # (binary) hash digest. Otherwise, print the ASCII digest.
-        if self._use_base64:
-            return str(self._version) + ':' + base64.b64encode(hashstate.digest()).decode('ascii')
-
-        return str(self._version) + ':' + hashstate.hexdigest()
+    
+        try:
+            digest = hashstate.digest()
+        
+            if self._use_base64:
+                hash_str = base64.b64encode(digest).decode('ascii')
+            else:
+                hash_str = digest.hex()
+        
+            return '%d:%s' % (self._version, hash_str)
+    
+        except Exception as err:
+            self._err = 'Could not render hash: %s' % err
+            return None
