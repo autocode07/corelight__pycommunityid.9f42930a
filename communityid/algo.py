@@ -378,9 +378,10 @@ class CommunityID(CommunityIDBase):
     An algorithm object that computes Community IDs on FlowTuple instances.
     """
     def __init__(self, seed=0, use_base64=True):
-        self._version = 1
+        """TODO: Implement this function"""
         self._seed = seed
         self._use_base64 = use_base64
+        self._version = 1
         self._err = None
 
     def __repr__(self):
