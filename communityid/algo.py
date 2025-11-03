@@ -231,12 +231,6 @@ class FlowTuple:
 
     @staticmethod
     def addr_is_packed(addr):
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                socket.inet_ntop(family, addr)
-                return True
-            except (socket.error, ValueError, TypeError):
-                pass
 
         return False
 
