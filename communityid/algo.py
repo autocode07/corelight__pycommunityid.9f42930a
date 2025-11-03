@@ -286,12 +286,6 @@ class FlowTuple:
         if compat.is_ipaddress_type(addr):
             return addr.exploded
 
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                return socket.inet_ntop(family, addr)
-            except (socket.error, ValueError, TypeError):
-                pass
-
         return addr
 
     @staticmethod
