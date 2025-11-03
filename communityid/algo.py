@@ -295,16 +295,23 @@ class FlowTuple:
         return addr
 
     @staticmethod
+    @staticmethod
     def _addr_to_nbo(addr):
+        """TODO: Implement this function"""
+        # If it's an ipaddress type, convert to string first
         if compat.is_ipaddress_type(addr):
-            return addr.packed
-
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                return socket.inet_pton(family, addr)
-            except (socket.error, TypeError):
-                pass
-
+            addr = str(addr)
+    
+        # Try to convert from text format to binary for both IPv4 and IPv6
+        if isinstance(addr, str):
+            for family in (socket.AF_INET, socket.AF_INET6):
+                try:
+                    return socket.inet_pton(family, addr)
+                except (socket.error, TypeError):
+                    continue
+    
+        # If it's already in binary format, return as-is
+        # This handles the case where addr is already packed
         return addr
 
     # Convenience wrappers for making protocol-specific tuple instances.
