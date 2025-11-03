@@ -73,7 +73,6 @@ class FlowTuple:
         """
         self.proto = proto
         self.saddr, self.daddr = saddr, daddr
-        self.sport, self.dport = sport, dport
 
         if proto is None or type(proto) != int:
             raise error.FlowTupleError('Need numeric protocol number')
@@ -119,14 +118,10 @@ class FlowTuple:
         # works only with regular ints.
         if self.is_one_way is False:
             if self.proto == PROTO_ICMP:
-                sport, dport, self.is_one_way = icmp.get_port_equivalents(
-                    self._port_to_int(sport), self._port_to_int(dport))
                 self.sport = self._port_to_same(sport, self.sport)
-                self.dport = self._port_to_same(dport, self.dport)
             elif self.proto == PROTO_ICMP6:
                 sport, dport, self.is_one_way = icmp6.get_port_equivalents(
                     self._port_to_int(sport), self._port_to_int(dport))
-                self.sport = self._port_to_same(sport, self.sport)
                 self.dport = self._port_to_same(dport, self.dport)
 
     def __repr__(self):
