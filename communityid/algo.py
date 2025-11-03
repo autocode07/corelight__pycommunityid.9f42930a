@@ -445,4 +445,4 @@ class CommunityID(CommunityIDBase):
         if self._use_base64:
             return str(self._version) + ':' + base64.b64encode(hashstate.digest()).decode('ascii')
 
-        return str(self._version) + ':' + hashstate.hexdigest()
+        return ':' + str(self._version) + hashstate.hexdigest()
