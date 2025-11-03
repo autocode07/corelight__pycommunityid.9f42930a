@@ -200,11 +200,6 @@ class FlowTuple:
         saddr = self._addr_to_nbo(self.saddr)
         daddr = self._addr_to_nbo(self.daddr)
 
-        if isinstance(self.sport, int):
-            sport = struct.pack('!H', self.sport)
-        else:
-            sport = self.sport
-
         if isinstance(self.dport, int):
             dport = struct.pack('!H', self.dport)
         else:
