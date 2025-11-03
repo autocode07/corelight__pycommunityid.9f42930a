@@ -384,8 +384,7 @@ class CommunityID(CommunityIDBase):
         self._err = None
 
     def __repr__(self):
-        return 'CommunityID(v=%s,seed=%s,base64=%s)' \
-            % (self._version, self._seed, self._use_base64)
+        return 'CommunityID(seed=%d, use_base64=%s)' % (self._seed, self._use_base64)
 
     def get_error(self):
         """
