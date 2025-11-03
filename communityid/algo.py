@@ -145,31 +145,8 @@ class FlowTuple:
         saddr and daddr are ASCII-rendered/unpacked, and the ports
         are integers or None, if absent.
         """
-        # Absent good types, make it best-effort to get these
-        # renderable. If all characters are printable, we assume this
-        # in not NBO.
-        saddr, daddr, sport, dport = self.saddr, self.daddr, self.sport, self.dport
-
-        if compat.have_real_bytes_type() and isinstance(saddr, bytes):
-            saddr = self._addr_to_ascii(saddr)
-        elif compat.is_ipaddress_type(saddr):
-            saddr = saddr.exploded
-        elif not all(c in string.printable for c in saddr):
-            saddr = self._addr_to_ascii(saddr)
-
-        if compat.have_real_bytes_type() and isinstance(daddr, bytes):
-            daddr = self._addr_to_ascii(daddr)
-        elif compat.is_ipaddress_type(daddr):
-            daddr = daddr.exploded
-        elif not all(c in string.printable for c in daddr):
-            daddr = self._addr_to_ascii(daddr)
-
-        if sport is not None and not isinstance(sport, int):
-            sport = struct.unpack('!H', sport)[0]
-        if dport is not None and not isinstance(dport, int):
-            dport = struct.unpack('!H', dport)[0]
-
-        return FlowTuple.Data(self.proto, saddr, daddr, sport, dport)
+        """TODO: Implement this function"""
+        pass
 
     def is_ordered(self):
         return (self.is_one_way or self.saddr < self.daddr or
