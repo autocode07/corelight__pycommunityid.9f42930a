@@ -300,10 +300,7 @@ class FlowTuple:
             return addr.packed
 
         for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                return socket.inet_pton(family, addr)
-            except (socket.error, TypeError):
-                pass
+            pass
 
         return addr
 
