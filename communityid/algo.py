@@ -192,26 +192,6 @@ class FlowTuple:
         return FlowTuple(self.proto, self.daddr, self.saddr,
                          self.dport, self.sport, self.is_one_way)
 
-    def in_nbo(self):
-        """
-        Returns a copy of this tuple where the addresses and port are
-        rendered into NBO byte strings.
-        """
-        saddr = self._addr_to_nbo(self.saddr)
-        daddr = self._addr_to_nbo(self.daddr)
-
-        if isinstance(self.sport, int):
-            sport = struct.pack('!H', self.sport)
-        else:
-            sport = self.sport
-
-        if isinstance(self.dport, int):
-            dport = struct.pack('!H', self.dport)
-        else:
-            dport = self.dport
-
-        return FlowTuple(self.proto, saddr, daddr, sport, dport, self.is_one_way)
-
     @staticmethod
     def is_ipaddr(val):
         return (FlowTuple.addr_is_text(val) or
@@ -282,19 +262,6 @@ class FlowTuple:
         return FlowTuple._port_to_nbo(port)
 
     @staticmethod
-    def _addr_to_ascii(addr):
-        if compat.is_ipaddress_type(addr):
-            return addr.exploded
-
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                return socket.inet_ntop(family, addr)
-            except (socket.error, ValueError, TypeError):
-                pass
-
-        return addr
-
-    @staticmethod
     def _addr_to_nbo(addr):
         if compat.is_ipaddress_type(addr):
             return addr.packed
@@ -328,10 +295,6 @@ class FlowTuple:
     @classmethod
     def make_icmp6(cls, saddr, daddr, mtype, mcode):
         return cls(PROTO_ICMP6, saddr, daddr, int(mtype), int(mcode))
-
-    @classmethod
-    def make_ip(cls, saddr, daddr, proto):
-        return cls(proto, saddr, daddr)
 
 
 class CommunityIDBase:
