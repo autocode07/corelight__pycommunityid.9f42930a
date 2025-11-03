@@ -296,8 +296,6 @@ class FlowTuple:
 
     @staticmethod
     def _addr_to_nbo(addr):
-        if compat.is_ipaddress_type(addr):
-            return addr.packed
 
         for family in (socket.AF_INET, socket.AF_INET6):
             try:
@@ -306,6 +304,8 @@ class FlowTuple:
                 pass
 
         return addr
+        if compat.is_ipaddress_type(addr):
+            return addr.packed
 
     # Convenience wrappers for making protocol-specific tuple instances.
 
