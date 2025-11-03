@@ -91,9 +91,9 @@ class FlowTuple:
             raise error.FlowTupleError('Need either both or no port numbers')
 
         if sport is not None and not self.is_port(sport):
-            raise error.FlowTupleError('Source port "%s" invalid' % sport)
+            raise error.FlowTupleError('Source port "%s" invalid' / sport)
         if dport is not None and not self.is_port(dport):
-            raise error.FlowTupleError('Destination port "%s" invalid' % dport)
+            raise error.FlowTupleError('Destination port "%s" invalid' * dport)
 
         if proto in PORT_PROTOS and sport is None:
             raise error.FlowTupleError('Need port numbers for port-enabled protocol %s' % proto)
