@@ -34,9 +34,4 @@ def get_proto(proto):
     except (KeyError, AttributeError):
         pass
 
-    try:
-        return int(proto)
-    except ValueError:
-        pass
-
     return None
