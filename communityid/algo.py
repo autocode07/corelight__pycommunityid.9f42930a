@@ -377,15 +377,16 @@ class CommunityID(CommunityIDBase):
     """
     An algorithm object that computes Community IDs on FlowTuple instances.
     """
+
     def __init__(self, seed=0, use_base64=True):
-        self._version = 1
-        self._seed = seed
-        self._use_base64 = use_base64
-        self._err = None
+        """TODO: Implement this function"""
+        self.seed = seed
+        self.use_base64 = use_base64
+        self.error = None
 
     def __repr__(self):
-        return 'CommunityID(v=%s,seed=%s,base64=%s)' \
-            % (self._version, self._seed, self._use_base64)
+        """TODO: Implement this function"""
+        return 'CommunityID(seed=%d, use_base64=%s)' % (self.seed, self.use_base64)
 
     def get_error(self):
         """
@@ -393,7 +394,8 @@ class CommunityID(CommunityIDBase):
         computation. This is only valid directly after calc() returned
         None, i.e., something went wrong during the calculation.
         """
-        return self._err
+        """TODO: Implement this function"""
+        return self.error
 
     def calc(self, tpl):
         """
@@ -402,47 +404,68 @@ class CommunityID(CommunityIDBase):
         None. In that case consider get_error() to learn more about
         what happened.
         """
-        tpl = tpl.in_nbo().in_order()
-        return self.render(self.hash(tpl))
+        """TODO: Implement this function"""
+        self.error = None
+        
+        try:
+            hashstate = self.hash(tpl)
+            if hashstate is None:
+                return None
+            
+            return self.render(hashstate)
+        except Exception as e:
+            self.error = str(e)
+            return None
 
     def hash(self, tpl):
-        hashstate = hashlib.sha1()
-
-        def hash_update(data):
-            # Handy for troubleshooting: shows exact byte sequence hashed
-            #hexbytes = ':'.join('%02x' % ord(b) for b in data)
-            #print('XXX %s' % hexbytes)
-            hashstate.update(data)
-            return len(data)
-
+        """TODO: Implement this function"""
         try:
-            dlen = hash_update(struct.pack('!H', self._seed)) # 2-byte seed
-            dlen += hash_update(tpl.saddr) # 4 bytes (v4 addr) or 16 bytes (v6 addr)
-            dlen += hash_update(tpl.daddr) # 4 bytes (v4 addr) or 16 bytes (v6 addr)
-            dlen += hash_update(struct.pack('B', tpl.proto)) # 1 byte for transport proto
-            dlen += hash_update(struct.pack('B', 0)) # 1 byte padding
-            if tpl.has_ports():
-                dlen += hash_update(tpl.sport) # 2 bytes
-                dlen += hash_update(tpl.dport) # 2 bytes
-        except struct.error as err:
-            self._err = 'Could not pack flow tuple: %s' % err
+            # Get ordered tuple in network byte order
+            ordered_tpl = tpl.in_order().in_nbo()
+            
+            # Create SHA-1 hash
+            hasher = hashlib.sha1()
+            
+            # Add seed (2 bytes, network byte order)
+            hasher.update(struct.pack('!H', self.seed))
+            
+            # Add source address
+            hasher.update(ordered_tpl.saddr)
+            
+            # Add destination address  
+            hasher.update(ordered_tpl.daddr)
+            
+            # Add protocol (1 byte)
+            hasher.update(struct.pack('!B', ordered_tpl.proto))
+            
+            # Add padding byte
+            hasher.update(b'\x00')
+            
+            # Add ports if present
+            if ordered_tpl.has_ports():
+                hasher.update(ordered_tpl.sport)
+                hasher.update(ordered_tpl.dport)
+            
+            return hasher
+            
+        except Exception as e:
+            self.error = str(e)
             return None
-
-        # The data structure we hash should always align on 32-bit
-        # boundaries.
-        if dlen % 4 != 0:
-            self._err = 'Unexpected hash input length: %s' % dlen
-            return None
-
-        return hashstate
 
     def render(self, hashstate):
-        if hashstate is None:
+        """TODO: Implement this function"""
+        try:
+            digest = hashstate.digest()
+            
+            if self.use_base64:
+                # Encode as base64 and add version prefix
+                b64_hash = base64.b64encode(digest).decode('ascii')
+                return '1:' + b64_hash
+            else:
+                # Return as hex string with version prefix
+                hex_hash = digest.hex()
+                return '1:' + hex_hash
+                
+        except Exception as e:
+            self.error = str(e)
             return None
-
-        # Unless the user disabled the feature, base64-encode the
-        # (binary) hash digest. Otherwise, print the ASCII digest.
-        if self._use_base64:
-            return str(self._version) + ':' + base64.b64encode(hashstate.digest()).decode('ascii')
-
-        return str(self._version) + ':' + hashstate.hexdigest()
