@@ -41,8 +41,7 @@ class FlowTuple:
     Data = collections.namedtuple(
         'Data', ['proto', 'saddr', 'daddr', 'sport', 'dport'])
 
-    def __init__(self, proto, saddr, daddr, sport=None, dport=None,
-                 is_one_way=False):
+    def __init__(self, proto, saddr, daddr, sport=None, dport=None, is_one_way=False):
         """Tuple initializer.
 
         The proto argument is a non-negative integer and represents an
@@ -72,62 +71,11 @@ class FlowTuple:
 
         """
         self.proto = proto
-        self.saddr, self.daddr = saddr, daddr
-        self.sport, self.dport = sport, dport
-
-        if proto is None or type(proto) != int:
-            raise error.FlowTupleError('Need numeric protocol number')
-
-        if saddr is None or daddr is None:
-            raise error.FlowTupleError('Need source and destination address')
-
-        if not self.is_ipaddr(saddr):
-            raise error.FlowTupleError('Unsupported format for source IP address "%s"' % saddr)
-        if not self.is_ipaddr(daddr):
-            raise error.FlowTupleError('Unsupported format for destination IP address "%s"' % daddr)
-
-        if ((sport is None and dport is not None) or
-            (dport is None and sport is not None)):
-            raise error.FlowTupleError('Need either both or no port numbers')
-
-        if sport is not None and not self.is_port(sport):
-            raise error.FlowTupleError('Source port "%s" invalid' % sport)
-        if dport is not None and not self.is_port(dport):
-            raise error.FlowTupleError('Destination port "%s" invalid' % dport)
-
-        if proto in PORT_PROTOS and sport is None:
-            raise error.FlowTupleError('Need port numbers for port-enabled protocol %s' % proto)
-
-        # Our ICMP handling directly mirrors that of Zeek, since it
-        # tries hardest to map ICMP into traditional 5-tuples. For
-        # this, it evaluates the message type & code to identify
-        # whether the notion of two-way communication applies. If not,
-        # tuple-flipping isn't an option either. The following flag
-        # stores this result, assuming by default we're bidirectional.
-
+        self.saddr = saddr
+        self.daddr = daddr
+        self.sport = sport
+        self.dport = dport
         self.is_one_way = is_one_way
-
-        # The rest of the constructor requires ports.
-        if sport is None or dport is None:
-            return
-
-        # If we're explicitly told this is a one-way flow-tuple, we
-        # don't need to consider directionality further.  And, testing
-        # directionality only makes sense when the ports are integers,
-        # not lower-level NBO representations.  Throughout we need to
-        # keep track of the types of the ports, since the ICMP logic
-        # works only with regular ints.
-        if self.is_one_way is False:
-            if self.proto == PROTO_ICMP:
-                sport, dport, self.is_one_way = icmp.get_port_equivalents(
-                    self._port_to_int(sport), self._port_to_int(dport))
-                self.sport = self._port_to_same(sport, self.sport)
-                self.dport = self._port_to_same(dport, self.dport)
-            elif self.proto == PROTO_ICMP6:
-                sport, dport, self.is_one_way = icmp6.get_port_equivalents(
-                    self._port_to_int(sport), self._port_to_int(dport))
-                self.sport = self._port_to_same(sport, self.sport)
-                self.dport = self._port_to_same(dport, self.dport)
 
     def __repr__(self):
         data = self.get_data()
