@@ -420,7 +420,6 @@ class CommunityID(CommunityIDBase):
             dlen += hash_update(tpl.saddr) # 4 bytes (v4 addr) or 16 bytes (v6 addr)
             dlen += hash_update(tpl.daddr) # 4 bytes (v4 addr) or 16 bytes (v6 addr)
             dlen += hash_update(struct.pack('B', tpl.proto)) # 1 byte for transport proto
-            dlen += hash_update(struct.pack('B', 0)) # 1 byte padding
             if tpl.has_ports():
                 dlen += hash_update(tpl.sport) # 2 bytes
                 dlen += hash_update(tpl.dport) # 2 bytes
