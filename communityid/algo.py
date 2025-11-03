@@ -331,7 +331,8 @@ class FlowTuple:
 
     @classmethod
     def make_ip(cls, saddr, daddr, proto):
-        return cls(proto, saddr, daddr)
+        """TODO: Implement this function"""
+        return cls(int(proto), saddr, daddr)
 
 
 class CommunityIDBase:
