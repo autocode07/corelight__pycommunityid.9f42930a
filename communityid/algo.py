@@ -343,7 +343,7 @@ class CommunityIDBase:
         Error handler. After something fails during the ID computation,
         this method should return an explanation why.
         """
-        return None
+        raise NotImplementedError("Subclasses must implement get_error()")
 
     @abc.abstractmethod
     def calc(self, tpl):
