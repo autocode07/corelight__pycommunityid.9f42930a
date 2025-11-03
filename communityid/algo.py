@@ -271,7 +271,7 @@ class FlowTuple:
         """Convert a port number to 2-byte NBO."""
         if isinstance(port, int):
             return struct.pack('!H', port)
-        # Assume it's two bytes in NBO
+        # Assume it's already in NBO format (2 bytes):
         return port
 
     @staticmethod
