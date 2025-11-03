@@ -41,6 +41,78 @@ class FlowTuple:
     Data = collections.namedtuple(
         'Data', ['proto', 'saddr', 'daddr', 'sport', 'dport'])
 
+    @classmethod
+    def make_icmp6(cls, saddr, daddr, mtype, mcode):
+        return cls(PROTO_ICMP6, saddr, daddr, int(mtype), int(mcode))
+
+    @staticmethod
+    def _addr_to_nbo(addr):
+        if compat.is_ipaddress_type(addr):
+            return addr.packed
+
+        for family in (socket.AF_INET, socket.AF_INET6):
+            try:
+                return socket.inet_pton(family, addr)
+            except (socket.error, TypeError):
+                pass
+
+        return addr
+
+    @staticmethod
+    def _port_to_nbo(port):
+        """Convert a port number to 2-byte NBO."""
+        if isinstance(port, int):
+            return struct.pack('!H', port)
+        # Assume it's two bytes in NBO
+        return port
+
+    @staticmethod
+    def addr_is_packed(addr):
+        for family in (socket.AF_INET, socket.AF_INET6):
+            try:
+                socket.inet_ntop(family, addr)
+                return True
+            except (socket.error, ValueError, TypeError):
+                pass
+
+        return False
+
+    @staticmethod
+    def addr_is_text(addr):
+        for family in (socket.AF_INET, socket.AF_INET6):
+            try:
+                socket.inet_pton(family, addr)
+                return True
+            except (socket.error, TypeError):
+                pass
+
+        return False
+
+    @staticmethod
+    def _addr_to_ascii(addr):
+        if compat.is_ipaddress_type(addr):
+            return addr.exploded
+
+        for family in (socket.AF_INET, socket.AF_INET6):
+            try:
+                return socket.inet_ntop(family, addr)
+            except (socket.error, ValueError, TypeError):
+                pass
+
+        return addr
+
+    def is_ordered(self):
+        return (self.is_one_way or self.saddr < self.daddr or
+                (self.saddr == self.daddr and
+                 self.sport is not None and self.dport is not None and
+                 self.sport < self.dport))
+
+    @staticmethod
+    def is_ipaddr(val):
+        return (FlowTuple.addr_is_text(val) or
+                FlowTuple.addr_is_packed(val) or
+                FlowTuple.addr_is_ipaddress_type(val))
+
     def __init__(self, proto, saddr, daddr, sport=None, dport=None,
                  is_one_way=False):
         """Tuple initializer.
@@ -129,14 +201,8 @@ class FlowTuple:
                 self.sport = self._port_to_same(sport, self.sport)
                 self.dport = self._port_to_same(dport, self.dport)
 
-    def __repr__(self):
-        data = self.get_data()
-
-        if data.sport is None or data.dport is None:
-            return '[%s] %s -> %s' % (data.proto, data.saddr, data.daddr)
-
-        return '[%s] %s/%s -> %s/%s' % (data.proto, data.saddr, data.sport,
-                                        data.daddr, data.dport)
+    def has_ports(self):
+        return self.sport is not None and self.dport is not None
 
     def get_data(self):
         """
@@ -171,26 +237,53 @@ class FlowTuple:
 
         return FlowTuple.Data(self.proto, saddr, daddr, sport, dport)
 
-    def is_ordered(self):
-        return (self.is_one_way or self.saddr < self.daddr or
-                (self.saddr == self.daddr and
-                 self.sport is not None and self.dport is not None and
-                 self.sport < self.dport))
+    @staticmethod
+    def is_port(val):
+        if isinstance(val, bytes):
+            try:
+                port = struct.unpack('!H', val)[0]
+                return 0 <= port <= 65535
+            except (struct.error, IndexError, TypeError):
+                pass
 
-    def has_ports(self):
-        return self.sport is not None and self.dport is not None
+        if isinstance(val, int):
+            return 0 <= val <= 65535
 
-    def in_order(self):
-        """
-        Returns a copy of this tuple that is ordered canonically. Ie,
-        regardless of the direction of src/dest, the returned tuple
-        will be sorted the same way.
-        """
-        if self.is_ordered():
-            return FlowTuple(self.proto, self.saddr, self.daddr,
-                             self.sport, self.dport, self.is_one_way)
-        return FlowTuple(self.proto, self.daddr, self.saddr,
-                         self.dport, self.sport, self.is_one_way)
+        return False
+
+    def __repr__(self):
+        data = self.get_data()
+
+        if data.sport is None or data.dport is None:
+            return '[%s] %s -> %s' % (data.proto, data.saddr, data.daddr)
+
+        return '[%s] %s/%s -> %s/%s' % (data.proto, data.saddr, data.sport,
+                                        data.daddr, data.dport)
+
+    @staticmethod
+    def _port_to_same(port, sample):
+        """Convert a port number to the same type as that of another instance."""
+        if isinstance(sample, int):
+            return FlowTuple._port_to_int(port)
+        return FlowTuple._port_to_nbo(port)
+
+    @staticmethod
+    def addr_is_ipaddress_type(addr):
+        return compat.is_ipaddress_type(addr)
+
+    # Convenience wrappers for making protocol-specific tuple instances.
+
+    @classmethod
+    def make_tcp(cls, saddr, daddr, sport, dport):
+        return cls(PROTO_TCP, saddr, daddr, int(sport), int(dport))
+
+    @classmethod
+    def make_icmp(cls, saddr, daddr, mtype, mcode):
+        return cls(PROTO_ICMP, saddr, daddr, int(mtype), int(mcode))
+
+    @classmethod
+    def make_sctp(cls, saddr, daddr, sport, dport):
+        return cls(PROTO_SCTP, saddr, daddr, int(sport), int(dport))
 
     def in_nbo(self):
         """
@@ -212,51 +305,21 @@ class FlowTuple:
 
         return FlowTuple(self.proto, saddr, daddr, sport, dport, self.is_one_way)
 
-    @staticmethod
-    def is_ipaddr(val):
-        return (FlowTuple.addr_is_text(val) or
-                FlowTuple.addr_is_packed(val) or
-                FlowTuple.addr_is_ipaddress_type(val))
+    def in_order(self):
+        """
+        Returns a copy of this tuple that is ordered canonically. Ie,
+        regardless of the direction of src/dest, the returned tuple
+        will be sorted the same way.
+        """
+        if self.is_ordered():
+            return FlowTuple(self.proto, self.saddr, self.daddr,
+                             self.sport, self.dport, self.is_one_way)
+        return FlowTuple(self.proto, self.daddr, self.saddr,
+                         self.dport, self.sport, self.is_one_way)
 
-    @staticmethod
-    def addr_is_text(addr):
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                socket.inet_pton(family, addr)
-                return True
-            except (socket.error, TypeError):
-                pass
-
-        return False
-
-    @staticmethod
-    def addr_is_packed(addr):
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                socket.inet_ntop(family, addr)
-                return True
-            except (socket.error, ValueError, TypeError):
-                pass
-
-        return False
-
-    @staticmethod
-    def addr_is_ipaddress_type(addr):
-        return compat.is_ipaddress_type(addr)
-
-    @staticmethod
-    def is_port(val):
-        if isinstance(val, bytes):
-            try:
-                port = struct.unpack('!H', val)[0]
-                return 0 <= port <= 65535
-            except (struct.error, IndexError, TypeError):
-                pass
-
-        if isinstance(val, int):
-            return 0 <= val <= 65535
-
-        return False
+    @classmethod
+    def make_udp(cls, saddr, daddr, sport, dport):
+        return cls(PROTO_UDP, saddr, daddr, int(sport), int(dport))
 
     @staticmethod
     def _port_to_int(port):
@@ -265,69 +328,6 @@ class FlowTuple:
             return port
         # Assume it's two bytes in NBO:
         return struct.unpack('!H', port)[0]
-
-    @staticmethod
-    def _port_to_nbo(port):
-        """Convert a port number to 2-byte NBO."""
-        if isinstance(port, int):
-            return struct.pack('!H', port)
-        # Assume it's two bytes in NBO
-        return port
-
-    @staticmethod
-    def _port_to_same(port, sample):
-        """Convert a port number to the same type as that of another instance."""
-        if isinstance(sample, int):
-            return FlowTuple._port_to_int(port)
-        return FlowTuple._port_to_nbo(port)
-
-    @staticmethod
-    def _addr_to_ascii(addr):
-        if compat.is_ipaddress_type(addr):
-            return addr.exploded
-
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                return socket.inet_ntop(family, addr)
-            except (socket.error, ValueError, TypeError):
-                pass
-
-        return addr
-
-    @staticmethod
-    def _addr_to_nbo(addr):
-        if compat.is_ipaddress_type(addr):
-            return addr.packed
-
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                return socket.inet_pton(family, addr)
-            except (socket.error, TypeError):
-                pass
-
-        return addr
-
-    # Convenience wrappers for making protocol-specific tuple instances.
-
-    @classmethod
-    def make_tcp(cls, saddr, daddr, sport, dport):
-        return cls(PROTO_TCP, saddr, daddr, int(sport), int(dport))
-
-    @classmethod
-    def make_udp(cls, saddr, daddr, sport, dport):
-        return cls(PROTO_UDP, saddr, daddr, int(sport), int(dport))
-
-    @classmethod
-    def make_sctp(cls, saddr, daddr, sport, dport):
-        return cls(PROTO_SCTP, saddr, daddr, int(sport), int(dport))
-
-    @classmethod
-    def make_icmp(cls, saddr, daddr, mtype, mcode):
-        return cls(PROTO_ICMP, saddr, daddr, int(mtype), int(mcode))
-
-    @classmethod
-    def make_icmp6(cls, saddr, daddr, mtype, mcode):
-        return cls(PROTO_ICMP6, saddr, daddr, int(mtype), int(mcode))
 
     @classmethod
     def make_ip(cls, saddr, daddr, proto):
