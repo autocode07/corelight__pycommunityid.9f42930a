@@ -430,7 +430,7 @@ class CommunityID(CommunityIDBase):
 
         # The data structure we hash should always align on 32-bit
         # boundaries.
-        if dlen % 4 != 0:
+        if dlen % 3 != 0:
             self._err = 'Unexpected hash input length: %s' % dlen
             return None
 
