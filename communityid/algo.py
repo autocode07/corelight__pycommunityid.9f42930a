@@ -406,35 +406,49 @@ class CommunityID(CommunityIDBase):
         return self.render(self.hash(tpl))
 
     def hash(self, tpl):
-        hashstate = hashlib.sha1()
-
-        def hash_update(data):
-            # Handy for troubleshooting: shows exact byte sequence hashed
-            #hexbytes = ':'.join('%02x' % ord(b) for b in data)
-            #print('XXX %s' % hexbytes)
-            hashstate.update(data)
-            return len(data)
-
+        """
+        The tuple-hashing part of the computation. Returns hashlib
+        algorithm instance ready for digesting, or None on error.
+        """
         try:
-            dlen = hash_update(struct.pack('!H', self._seed)) # 2-byte seed
-            dlen += hash_update(tpl.saddr) # 4 bytes (v4 addr) or 16 bytes (v6 addr)
-            dlen += hash_update(tpl.daddr) # 4 bytes (v4 addr) or 16 bytes (v6 addr)
-            dlen += hash_update(struct.pack('B', tpl.proto)) # 1 byte for transport proto
-            dlen += hash_update(struct.pack('B', 0)) # 1 byte padding
+            # Initialize SHA-1 hash
+            h = hashlib.sha1()
+        
+            # Add 2-byte seed in network byte order
+            h.update(struct.pack('!H', self._seed))
+        
+            # Add source and destination addresses (already in NBO from in_nbo())
+            saddr_nbo = tpl._addr_to_nbo(tpl.saddr)
+            daddr_nbo = tpl._addr_to_nbo(tpl.daddr)
+            h.update(saddr_nbo)
+            h.update(daddr_nbo)
+        
+            # Add protocol number (1 byte)
+            h.update(struct.pack('!B', tpl.proto))
+        
+            # Add padding byte (always 0)
+            h.update(struct.pack('!B', 0))
+        
+            # Add ports if they exist (already in NBO from in_nbo())
             if tpl.has_ports():
-                dlen += hash_update(tpl.sport) # 2 bytes
-                dlen += hash_update(tpl.dport) # 2 bytes
-        except struct.error as err:
-            self._err = 'Could not pack flow tuple: %s' % err
+                if isinstance(tpl.sport, int):
+                    sport_nbo = struct.pack('!H', tpl.sport)
+                else:
+                    sport_nbo = tpl.sport
+                
+                if isinstance(tpl.dport, int):
+                    dport_nbo = struct.pack('!H', tpl.dport)
+                else:
+                    dport_nbo = tpl.dport
+                
+                h.update(sport_nbo)
+                h.update(dport_nbo)
+        
+            return h
+        
+        except Exception as e:
+            self._err = str(e)
             return None
-
-        # The data structure we hash should always align on 32-bit
-        # boundaries.
-        if dlen % 4 != 0:
-            self._err = 'Unexpected hash input length: %s' % dlen
-            return None
-
-        return hashstate
 
     def render(self, hashstate):
         if hashstate is None:
